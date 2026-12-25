@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TexteMeGee</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.4 system-ui,sans-serif;max-width:600px;margin:auto;padding:12px}
+h1{color:#1565d8;margin:4px 0}
+input,button{font:inherit;padding:12px;border-radius:10px;border:1px solid #888}
+button{background:#1565d8;color:#fff;border:0}
+#login input,#login button{display:block;width:100%;margin:8px 0}
+#liste{height:65vh;height:65dvh;overflow-y:auto;margin:8px 0}
+.m{border:1px solid #8886;border-radius:12px;padding:8px 12px;margin:6px 0;overflow-wrap:anywhere}
+.m.moi{background:#1565d833}
+.m b{display:block;font-size:.8em}
+#envoi{display:flex;gap:6px}
+#texte{flex:1;min-width:0}
+[hidden]{display:none!important}
+#liste{display:flex;flex-direction:column;background:#8881;border-radius:12px;padding:8px}
+.m{align-self:flex-start;max-width:80%;flex-shrink:0;border:0;background:#8883;border-radius:16px 16px 16px 4px;margin:3px 0;white-space:pre-wrap}
+.m.moi{align-self:flex-end;background:#1565d8;color:#fff;border-radius:16px 16px 4px 16px}
+.m b{color:#e67e22}.m.moi b{display:none}
+.m small{display:block;text-align:right;font-size:.7em;opacity:.7}
+.m:last-child{animation:pop .25s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}}
+#texte{border-radius:24px}#envoi button{border-radius:24px}
+button:active{transform:scale(.95)}
+#choixpseudo input,#cherche{width:100%;margin:6px 0}
+#contacts button{display:block;width:100%;text-align:left;margin:6px 0;background:#8883;color:inherit}
+.haut{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+body{background:#fff;color:#111}
+#accueil{padding-bottom:90px}
+.ligne,#contacts .ligne{display:flex;align-items:center;gap:14px;width:100%;padding:10px 4px;margin:0;background:none;color:#111;text-align:left;border-radius:0;border-bottom:1px solid #eee}
+.rond{flex:0 0 54px;height:54px;border-radius:50%;border:3px solid #f46a60;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px}
+.ligne small{display:block;color:#666}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:3px solid #234db3}
+nav button{flex:1;background:none;color:#777;border-radius:0}
+nav button.actif{color:#1565d8;font-weight:700}
+</style>
+</head>
+<body>
+<h1>TexteMeGee</h1>
+<p id="info" aria-live="polite"></p>
+<div id="login">
+<input id="nom" placeholder="Votre nom (pour l’inscription)" maxlength="40">
+<input id="email" type="email" placeholder="Adresse e-mail">
+<input id="mdp" type="password" placeholder="Mot de passe (6 caractères min.)">
+<button id="entrer">Se connecter</button>
+<button id="creer">Créer un compte</button>
+</div>
+<div id="choixpseudo" hidden>
+<p>Choisissez votre identifiant (3 à 20 : lettres sans accent, chiffres ou _)</p>
+<input id="pseudo" placeholder="henrijoel" maxlength="20" autocapitalize="off">
+<button id="valider">Valider</button>
+</div>
+<div id="accueil" hidden>
+<div id="discussions">
+<button id="groupe" class="ligne"><span class="rond">👥</span>Groupe</button>
+<input id="cherche" placeholder="Chercher un @identifiant" autocapitalize="off">
+<div id="contacts"></div>
+</div>
+<div id="reglages" hidden>
+<h2>Paramètres</h2>
+<p id="moi"></p>
+<button id="sortir">Se déconnecter</button>
+</div>
+<nav><button id="ongletD" class="actif">💬<br>Discussions</button><button id="ongletP">⚙️<br>Paramètres</button></nav>
+</div>
+<div id="chat" hidden>
+<div class="haut"><button id="retour">← Retour</button><b id="titre"></b></div>
+<div id="liste"></div>
+<form id="envoi"><input id="texte" placeholder="Message" maxlength="1000" autocomplete="off"><button>Envoyer</button></form>
+</div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,updateProfile,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,doc,getDoc,getDocs,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({
+apiKey:"AIzaSyBds84XW-DLGUBV2XjMed3O3IYwfQffzfY",
+authDomain:"textemegee.firebaseapp.com",
+projectId:"textemegee",
+storageBucket:"textemegee.firebasestorage.app",
+messagingSenderId:"1021025183362",
+appId:"1:1021025183362:web:2fd8c915c68233ebff769b"});
+const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
+const info=t=>$('info').textContent=t;
+let stop;
+$('entrer').onclick=async()=>{try{info('');await signInWithEmailAndPassword(auth,$('email').value.trim(),$('mdp').value)}catch(e){info('Connexion impossible : vérifiez l’e-mail et le mot de passe.')}};
+$('creer').onclick=async()=>{
+const nom=$('nom').value.trim();if(!nom)return info('Écrivez votre nom.');
+try{const {user}=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('mdp').value);
+await updateProfile(user,{displayName:nom});await sendEmailVerification(user);await signOut(auth);
+info('Compte créé. Ouvrez le lien reçu par e-mail (voir aussi les spams), puis connectez-vous.')}
+catch(e){info('Erreur : '+e.code)}};
+$('sortir').onclick=()=>signOut(auth);
+const ecran=n=>['login','choixpseudo','accueil','chat'].forEach(i=>$(i).hidden=i!==n);
+const fermer=()=>{if(stop)stop();stop=null;$('liste').innerHTML=''};
+let gens=[];
+onAuthStateChanged(auth,async u=>{
+fermer();$('contacts').innerHTML='';gens=[];
+if(!u||!u.emailVerified)return ecran('login');
+info('');
+try{const moi=await getDoc(doc(db,'users',u.uid));
+if(moi.exists())accueil();else ecran('choixpseudo')}
+catch(e){ecran('login');info('Accès refusé : e-mail non invité ou problème de réseau.')}});
+$('valider').onclick=async()=>{
+const p=$('pseudo').value.trim().toLowerCase().replace('@',''),u=auth.currentUser;
+if(!/^[a-z0-9_]{3,20}$/.test(p))return info('Identifiant non valide.');
+try{const lot=writeBatch(db);
+lot.set(doc(db,'pseudos',p),{uid:u.uid});
+lot.set(doc(db,'users',u.uid),{pseudo:p,nom:(u.displayName||'Anonyme').slice(0,40)});
+await lot.commit();info('');accueil()}
+catch(e){info('Identifiant déjà pris, essayez-en un autre.')}};
+async function accueil(){
+fermer();ecran('accueil');
+try{const s=await getDocs(collection(db,'users')),u=auth.currentUser;
+gens=s.docs.map(d=>({id:d.id,...d.data()}));
+const m=gens.find(g=>g.id===u.uid);$('moi').textContent='Vous êtes @'+(m?m.pseudo:'');
+contacts()}catch(e){info('Impossible de charger les contacts.')}}
+function contacts(){
+const f=$('cherche').value.trim().toLowerCase().replace('@','');$('contacts').innerHTML='';
+gens.filter(g=>g.id!==auth.currentUser.uid&&g.pseudo.includes(f)).forEach(g=>{
+const b=document.createElement('button'),r=document.createElement('span'),t=document.createElement('span'),p=document.createElement('small');
+b.className='ligne';r.className='rond';r.textContent=g.nom.charAt(0).toUpperCase();t.textContent=g.nom;p.textContent='@'+g.pseudo;t.append(p);b.append(r,t);
+b.onclick=()=>ouvrir(['chats',[auth.currentUser.uid,g.id].sort().join('_'),'messages'],'🔒 '+g.nom);
+$('contacts').append(b)})}
+$('cherche').oninput=contacts;
+$('groupe').onclick=()=>ouvrir(['messages'],'👥 Groupe');
+$('retour').onclick=accueil;
+const onglet=d=>{$('discussions').hidden=!d;$('reglages').hidden=d;$('ongletD').className=d?'actif':'';$('ongletP').className=d?'':'actif'};
+$('ongletD').onclick=()=>onglet(true);$('ongletP').onclick=()=>onglet(false);
+let chemin=['messages'];
+function ouvrir(c,titre){
+fermer();chemin=c;info('');ecran('chat');$('titre').textContent=titre;$('texte').value='';
+const u=auth.currentUser;
+stop=onSnapshot(query(collection(db,...c),orderBy('date','desc'),limit(100)),s=>{
+$('liste').innerHTML='';
+s.docs.reverse().forEach(d=>{const m=d.data(),div=document.createElement('div'),b=document.createElement('b'),p=document.createElement('span'),h=document.createElement('small');
+div.className='m'+(m.uid===u.uid?' moi':'');b.textContent=m.nom;p.textContent=m.texte;
+h.textContent=m.date?m.date.toDate().toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'…';
+div.append(b,p,h);$('liste').append(div)});
+$('liste').scrollTop=$('liste').scrollHeight},()=>info('Accès refusé.'))}
+$('envoi').onsubmit=async e=>{e.preventDefault();
+const t=$('texte').value.trim(),u=auth.currentUser;if(!t)return;$('texte').value='';
+try{await addDoc(collection(db,...chemin),{uid:u.uid,nom:(u.displayName||'Anonyme').slice(0,40),texte:t,date:serverTimestamp()})}
+catch(err){info('Message non envoyé.');$('texte').value=t}};
+</script>
+</body>
+</html>
