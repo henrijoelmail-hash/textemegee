@@ -296,7 +296,6 @@ try{await updateDoc(actuel.ref,{etat:'bloque',par:auth.currentUser.uid});accueil
 $('signaler').onclick=async()=>{if(!confirmer($('signaler')))return;
 try{await addDoc(collection(db,'signalements'),{de:auth.currentUser.uid,contre:actuel.autre,date:serverTimestamp()});$('signaler').textContent='Signalé ✅'}catch(e){info('Signalement impossible.')}};
 function confirmer(x){if(x.dataset.ok)return true;x.dataset.ok=1;x.textContent='Confirmer ?';return false}
-$('groupe').onclick=()=>ouvrir(['messages'],'Groupe');
 $('retour').onclick=accueil;
 const onglet=n=>[['discussions','ongletD'],['annuaire','ongletC'],['reglages','ongletP']].forEach(([v,o],i)=>{$(v).hidden=i!==n;$(o).className=i===n?'actif':''});
 $('ongletD').onclick=()=>onglet(0);$('ongletC').onclick=()=>onglet(1);$('ongletP').onclick=()=>onglet(2);
